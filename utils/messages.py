@@ -14,3 +14,4 @@ ERROR_INVALID_JSON = {"error": "El cuerpo debe ser un objeto JSON válido"}, 400
 ERROR_ID_MISMATCH = {"error": "El id del cuerpo no coincide con el de la URL"}, 400
 ERROR_PRODUCT_EXISTS = {"error": "El producto ya existe"}, 409
 ERROR_ORDER_EXISTS = {"error": "El pedido ya existe"}, 409
+ERROR_INVALID_PAGINATION = {"error": "limit y offset deben ser enteros no negativos"}, 400

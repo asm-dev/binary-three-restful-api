@@ -64,3 +64,21 @@ def test_persistence_across_app_instances(data_dir):
     assert c2.get("/products/10").status_code == 200
     assert c2.get("/orders/101").status_code == 200
     assert json.loads((data_dir / "orders.json").read_text())[-1]["id"] == 101
+
+
+def test_pagination(client):
+    for i in range(100, 105):
+        client.post("/products", json={"id": i, "name": f"p{i}"})
+    page = client.get("/products?limit=2&offset=3").get_json()
+    assert len(page) == 2
+    assert client.get("/products?limit=abc").status_code == 400
+    assert client.get("/orders?offset=-1").status_code == 400
+
+
+def test_concurrent_posts_are_safe(client):
+    from concurrent.futures import ThreadPoolExecutor
+    def add(i):
+        return client.post("/orders", json={"id": 500 + i, "products": []}).status_code
+    with ThreadPoolExecutor(8) as ex:
+        assert set(ex.map(add, range(40))) == {201}
+    assert len([o for o in client.get("/orders").get_json() if o["id"] >= 500]) == 40

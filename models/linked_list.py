@@ -13,6 +13,15 @@ class LinkedList:
         self.head = None
         self.tail = None
 
+    def __iter__(self):
+        current = self.head
+        while current:
+            yield current.id, current.data
+            current = current.next
+
+    def __len__(self):
+        return sum(1 for _ in self)
+
     def add_new_node(self, id, data):
         new_node = Node(id, data)
         if self.head is None:
@@ -54,8 +63,4 @@ class LinkedList:
         return False
 
     def list_all(self):
-        items, current = [], self.head
-        while current:
-            items.append({"id": current.id, "data": current.data})
-            current = current.next
-        return items
+        return [{"id": id, "data": data} for id, data in self]

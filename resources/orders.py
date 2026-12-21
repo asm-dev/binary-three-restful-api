@@ -4,17 +4,19 @@ from flask_restful import Resource
 
 import utils.messages as messages
 from utils.storage import load_json, save_json
-from utils.validation import get_json_object, is_valid_id
+from utils.validation import get_json_object, is_valid_id, locked, paginate
 
 
 class OrdersResource(Resource):
-    def __init__(self, orders, data_dir):
+    def __init__(self, orders, data_dir, lock):
         self.orders = orders
+        self.lock = lock
         self.path = os.path.join(data_dir, "orders.json")
 
     def _save(self):
         save_json(self.path, [o["data"] for o in self.orders.list_all()])
 
+    @locked
     def post(self):
         data = get_json_object()
         if data is None:
@@ -29,10 +31,12 @@ class OrdersResource(Resource):
 
     def get(self, id=None):
         if id is None:
-            return self.orders.list_all(), 200
+            page, error = paginate(self.orders.list_all())
+            return error or (page, 200)
         order = self.orders.find(id)
         return (order, 200) if order is not None else messages.ERROR_ORDER_NOT_FOUND
 
+    @locked
     def put(self, id):
         data = get_json_object()
         if data is None:
@@ -45,6 +49,7 @@ class OrdersResource(Resource):
         self._save()
         return messages.SUCCESS_ORDER_UPDATED
 
+    @locked
     def delete(self, id):
         if not self.orders.delete(id):
             return messages.ERROR_ORDER_NOT_FOUND

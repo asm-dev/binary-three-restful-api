@@ -45,3 +45,30 @@ def test_linked_list_update_keeps_position():
         ll.add_new_node(i, i)
     assert ll.update(2, "x") is True
     assert [n["data"] for n in ll.list_all()] == [1, "x", 3]
+
+
+def test_bst_len_contains_height():
+    bst = BinarySearchTree()
+    assert len(bst) == 0 and bst.height() == 0
+    for k in (2, 1, 3):
+        bst.insert(k, k)
+    assert len(bst) == 3 and 3 in bst and 9 not in bst
+    assert bst.height() == 2
+    bst.insert(4, 4)
+    assert bst.height() == 3
+
+
+def test_bst_print_tree(capsys):
+    bst = BinarySearchTree()
+    for k in (10, 30, 2):
+        bst.insert(k, k)
+    bst.print_tree()
+    assert capsys.readouterr().out.splitlines() == ["    30", "10", "    2"]
+
+
+def test_linked_list_len_and_iter():
+    ll = LinkedList()
+    ll.add_new_node(1, "a")
+    ll.add_new_node(2, "b")
+    assert len(ll) == 2
+    assert list(ll) == [(1, "a"), (2, "b")]

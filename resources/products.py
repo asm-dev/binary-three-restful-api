@@ -4,17 +4,19 @@ from flask_restful import Resource
 
 import utils.messages as messages
 from utils.storage import load_json, save_json
-from utils.validation import get_json_object, is_valid_id
+from utils.validation import get_json_object, is_valid_id, locked, paginate
 
 
 class ProductResource(Resource):
-    def __init__(self, bst, data_dir):
+    def __init__(self, bst, data_dir, lock):
         self.bst = bst
+        self.lock = lock
         self.path = os.path.join(data_dir, "products.json")
 
     def _save(self):
         save_json(self.path, self.bst.to_list())
 
+    @locked
     def post(self):
         data = get_json_object()
         if data is None:
@@ -29,10 +31,12 @@ class ProductResource(Resource):
 
     def get(self, id=None):
         if id is None:
-            return self.bst.to_list(), 200
+            page, error = paginate(self.bst.to_list())
+            return error or (page, 200)
         product = self.bst.search(id)
         return (product, 200) if product is not None else messages.ERROR_PRODUCT_NOT_FOUND
 
+    @locked
     def put(self, id):
         data = get_json_object()
         if data is None:
@@ -46,6 +50,7 @@ class ProductResource(Resource):
         self._save()
         return messages.SUCCESS_PRODUCT_UPDATED
 
+    @locked
     def delete(self, id):
         if self.bst.search(id) is None:
             return messages.ERROR_PRODUCT_NOT_FOUND

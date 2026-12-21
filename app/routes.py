@@ -1,4 +1,5 @@
 import os
+import threading
 
 from flask import Flask
 from flask_restful import Api
@@ -15,12 +16,13 @@ def create_app(data_dir=None):
     app = Flask(__name__)
     api = Api(app)
 
+    lock = threading.Lock()
     bst, orders = BinarySearchTree(), LinkedList()
     load_products(bst, data_dir)
     load_orders(orders, data_dir)
 
     api.add_resource(ProductResource, "/products", "/products/<int:id>",
-                     resource_class_kwargs={"bst": bst, "data_dir": data_dir})
+                     resource_class_kwargs={"bst": bst, "data_dir": data_dir, "lock": lock})
     api.add_resource(OrdersResource, "/orders", "/orders/<int:id>",
-                     resource_class_kwargs={"orders": orders, "data_dir": data_dir})
+                     resource_class_kwargs={"orders": orders, "data_dir": data_dir, "lock": lock})
     return app

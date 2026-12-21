@@ -13,6 +13,44 @@ class BinarySearchTree:
     def __init__(self):
         self.root = None
 
+    def __len__(self):
+        return sum(1 for _ in self._iter_nodes())
+
+    def __contains__(self, key):
+        return self.search(key) is not None
+
+    def _iter_nodes(self):
+        stack = [self.root] if self.root else []
+        while stack:
+            node = stack.pop()
+            yield node
+            stack.extend(n for n in (node.left, node.right) if n)
+
+    def height(self):
+        """Number of levels (0 for an empty tree). Shows how balanced the tree is."""
+        height, level = 0, [self.root] if self.root else []
+        while level:
+            height += 1
+            level = [c for n in level for c in (n.left, n.right) if c]
+        return height
+
+    def print_tree(self):
+        """Print the tree sideways: right subtree on top, root at the left."""
+        lines = []
+        stack = [(self.root, 0)]
+        while stack:
+            node, depth = stack.pop()
+            if node is None:
+                continue
+            if isinstance(node, str):
+                lines.append(node)
+                continue
+            # pushed in reverse so the right branch is printed first
+            stack.append((node.left, depth + 1))
+            stack.append(("    " * depth + str(node.key), depth))
+            stack.append((node.right, depth + 1))
+        print("\n".join(lines))
+
     def insert(self, key, value):
         """Insert a key. Raises ValueError if the key already exists."""
         if self.root is None:
