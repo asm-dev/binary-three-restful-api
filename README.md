@@ -17,14 +17,25 @@ conda activate tienda-api
 ```
 
 3. Install the **dependencies**. There aren't many, but they are necessary, `pip install -r requirements.txt`
-4. Run the API with `python -m app.app` or `python app/app.py`. The API will be available at `http://127.0.0.1:5000/`
+4. Run the API with `python -m app.app`. The API will be available at `http://127.0.0.1:5000/`
+
+### Configuration (environment variables)
+
+| Variable      | Default            | Description                                   |
+|---------------|--------------------|-----------------------------------------------|
+| `HOST`        | `127.0.0.1`        | Interface to bind (`0.0.0.0` inside Docker)   |
+| `PORT`        | `5000`             | Port to listen on                             |
+| `FLASK_DEBUG` | `0`                | Set to `1` to enable Flask debug mode         |
+| `DATA_DIR`    | `./data`           | Directory holding `products.json`/`orders.json` |
 
 Alternatively, you can create a **Docker** container to run the application:
 
 ```
 docker build -t tienda-online-app .
 docker run -d -p 5000:5000 --name online-shop-container tienda-online-app
-````
+```
+
+To keep data between container runs, mount the data directory: `-v "$(pwd)/data:/app/data"`.
 
 &nbsp;
 
@@ -34,6 +45,7 @@ docker run -d -p 5000:5000 --name online-shop-container tienda-online-app
 #### Products (BST)
 | Method | Endpoint           | Description                       |
 |--------|--------------------|-----------------------------------|
+| GET    | `/products`        | List all products (sorted by ID) |
 | POST   | `/products`        | Add a product                    |
 | GET    | `/products/<id>`   | Get a product by ID              |
 | PUT    | `/products/<id>`   | Update a product by ID           |
@@ -48,6 +60,18 @@ docker run -d -p 5000:5000 --name online-shop-container tienda-online-app
 | DELETE | `/orders/<id>` | Delete an order                     |
 | GET    | `/orders`      | List all orders                     |
 
+
+#### Request/response rules
+- Bodies must be JSON objects. `POST` requires an integer `id` plus `name` (products) or `products` (orders); otherwise `400`.
+- Creating an already existing ID returns `409 Conflict`; unknown IDs return `404`.
+- On `PUT`, `id` may be omitted from the body; if present it must match the URL (`400` otherwise). Updating an order keeps its position in the list.
+- Response messages are in Spanish (`mensaje` / `error` keys).
+
+```
+curl -X POST localhost:5000/products -H 'Content-Type: application/json' \
+     -d '{"id": 4, "name": "Monitor", "price": 199}'
+curl localhost:5000/products/4
+```
 
 &nbsp;
 
@@ -85,7 +109,7 @@ print("Buscar clave 2:", bst.search(2))
 
 ## Usage tests
 
-Besides testing the API with tests (`pytest test/api_endpoints_spec.py`), I have run several usage tests using Postman and Bruno.
+Install dev dependencies and run the automated test suite with `pip install -r requirements-dev.txt && pytest`. Tests use Flask's test client with a temporary data directory, so no running server is needed and your real data is never touched. CI runs them on every push and pull request. I have also run several usage tests using Postman and Bruno.
 
 Test | Screenshot
 :------:|:-------:
@@ -94,3 +118,25 @@ Test | Screenshot
 *We show all orders* | ![image](https://github.com/user-attachments/assets/ade35ced-2115-43dd-a573-c764e6898aa8)
 
 
+
+&nbsp;
+
+## Project layout
+
+```
+app/        Flask app factory (routes.py) and entry point (app.py)
+models/     BinarySearchTree and LinkedList implementations
+resources/  Flask-RESTful resources for products and orders
+utils/      JSON storage (atomic writes), validation helpers, messages
+data/       Seed/persisted JSON data
+tests/      pytest suite (API + data structures)
+```
+
+## Changelog of this improvement pass
+- App factory now creates isolated stores per app (no module-level globals) and a configurable `DATA_DIR`.
+- Fixed `500` errors on duplicate IDs and malformed/non-object JSON; added `409`/`400` handling and ID validation.
+- Added `GET /products`; `PUT` enforces ID consistency and keeps order position.
+- BST insert/search/traversal are iterative (no `RecursionError` on sorted input); linked list append is O(1) via a tail pointer.
+- Fixed persistence: orders were saved in a wrapped format that did not reload correctly, and files were written to the working directory instead of `data/`. Writes are now atomic.
+- Docker image binds to `0.0.0.0` (previously unreachable from the host), uses `python:3.12-slim` and layer caching; debug mode is off by default.
+- Tests no longer require a running server; added unit tests and a GitHub Actions workflow.

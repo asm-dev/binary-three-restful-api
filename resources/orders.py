@@ -1,44 +1,57 @@
-from flask import request
-from flask_restful import Resource
-from models.linked_list import LinkedList
-from utils.storage import save_json, load_json
-import utils.messages as messages
+import os
 
-orderList = LinkedList()
+from flask_restful import Resource
+
+import utils.messages as messages
+from utils.storage import load_json, save_json
+from utils.validation import get_json_object, is_valid_id
+
 
 class OrdersResource(Resource):
+    def __init__(self, orders, data_dir):
+        self.orders = orders
+        self.path = os.path.join(data_dir, "orders.json")
+
+    def _save(self):
+        save_json(self.path, [o["data"] for o in self.orders.list_all()])
+
     def post(self):
-        data = request.get_json()
-        if "id" not in data or "products" not in data:
+        data = get_json_object()
+        if data is None:
+            return messages.ERROR_INVALID_JSON
+        if not is_valid_id(data.get("id")) or "products" not in data:
             return messages.ERROR_MISSING_DATA
-        orderList.add_new_node(data["id"], data)
-        save_json("orders.json", orderList.list_all())
+        if self.orders.find(data["id"]) is not None:
+            return messages.ERROR_ORDER_EXISTS
+        self.orders.add_new_node(data["id"], data)
+        self._save()
         return messages.SUCCESS_ORDER_ADDED
 
     def get(self, id=None):
         if id is None:
-            return orderList.list_all(), 200
-        else:
-            order = orderList.find(id)
-            return (order, 200) if order else messages.ERROR_ORDER_NOT_FOUND
+            return self.orders.list_all(), 200
+        order = self.orders.find(id)
+        return (order, 200) if order is not None else messages.ERROR_ORDER_NOT_FOUND
 
     def put(self, id):
-        data = request.get_json()
-        if orderList.find(id) is None:
+        data = get_json_object()
+        if data is None:
+            return messages.ERROR_INVALID_JSON
+        if self.orders.find(id) is None:
             return messages.ERROR_ORDER_NOT_FOUND
-        orderList.delete(id)
-        orderList.add_new_node(id, data)
-        save_json("orders.json", orderList.list_all())
+        if data.setdefault("id", id) != id:
+            return messages.ERROR_ID_MISMATCH
+        self.orders.update(id, data)  # keeps arrival order
+        self._save()
         return messages.SUCCESS_ORDER_UPDATED
 
     def delete(self, id):
-        if orderList.find(id) is None:
+        if not self.orders.delete(id):
             return messages.ERROR_ORDER_NOT_FOUND
-        orderList.delete(id)
-        save_json("orders.json", orderList.list_all())
+        self._save()
         return messages.SUCCESS_ORDER_DELETED
 
-def load_orders():
-    orders = load_json("orders.json")
-    for p in orders:
-        orderList.add_new_node(p["id"], p)
+
+def load_orders(orders, data_dir):
+    for order in load_json(os.path.join(data_dir, "orders.json")):
+        orders.add_new_node(order["id"], order)

@@ -1,11 +1,14 @@
-FROM python:3.10
+FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY . .
-
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY . .
+
+# Bind to all interfaces so the published port is reachable from the host
+ENV HOST=0.0.0.0 PORT=5000
 EXPOSE 5000
 
-CMD ["python", "app/app.py"]
+CMD ["python", "-m", "app.app"]
