@@ -34,6 +34,7 @@ docker run -d -p 5000:5000 --name online-shop-container tienda-online-app
 #### Products (BST)
 | Method | Endpoint           | Description                       |
 |--------|--------------------|-----------------------------------|
+| GET    | `/products`        | List all products 🤖             |
 | POST   | `/products`        | Add a product                    |
 | GET    | `/products/<id>`   | Get a product by ID              |
 | PUT    | `/products/<id>`   | Update a product by ID           |
@@ -85,7 +86,7 @@ print("Buscar clave 2:", bst.search(2))
 
 ## Usage tests
 
-Besides testing the API with tests (`pytest test/api_endpoints_spec.py`), I have run several usage tests using Postman and Bruno.
+Besides testing the API with automated tests (`pytest`, see the [AI-assisted section](#ai-assisted-improvements) below), I have run several usage tests using Postman and Bruno.
 
 Test | Screenshot
 :------:|:-------:
@@ -94,3 +95,50 @@ Test | Screenshot
 *We show all orders* | ![image](https://github.com/user-attachments/assets/ade35ced-2115-43dd-a573-c764e6898aa8)
 
 
+&nbsp;
+
+## AI-assisted improvements
+
+> Everything above this section was written by hand (it's what makes this project mine). This section, and the changes it describes, were made later in a pull request with the help of an AI assistant (Claude Code). Things it added to the endpoint tables above are marked with 🤖. I kept the original code style, the Spanish API messages and the two core ideas (BST for products, linked list for orders) untouched on purpose.
+
+### What changed
+- **Bugs fixed**
+  - Posting an existing ID crashed with a `500`; now it's `409 Conflict`. Invalid or non-object JSON now gives `400` instead of crashing.
+  - Orders were saved in a wrapped format that didn't load back correctly, and the JSON files were written to wherever you ran the app from. They now live in `data/` and are written atomically.
+  - In Docker the app listened on `127.0.0.1` only, so the published port didn't work. It now binds to `0.0.0.0` there.
+  - `bst.print_tree()` was used in the README example above but didn't exist. It does now.
+- **Data structures**
+  - BST insert/search/traversal are iterative, so inserting sorted IDs (a degenerate, list-shaped tree) no longer hits Python's recursion limit.
+  - New BST helpers: `len()`, `in`, `height()` (handy to see how unbalanced the tree gets) and `print_tree()`.
+  - Linked list keeps a tail pointer, so adding an order is O(1) instead of walking the whole list. It also got `len()`, iteration and an in-place `update()`, so a `PUT` keeps the order's position.
+- **API**
+  - `GET /products` lists all products sorted by ID. Both list endpoints accept `?limit=` and `?offset=`.
+  - On `PUT`, `id` can be omitted from the body; if present it must match the URL.
+  - Writes are serialised with a lock, because Flask's dev server is threaded.
+- **Tooling**
+  - The app is created through `create_app(data_dir=...)` with no module-level globals, which makes it testable.
+  - New `tests/` suite (18 tests) using Flask's test client and a temporary data dir: no running server needed, and your real data is never touched. A GitHub Actions workflow runs it on every push/PR.
+  - Dockerfile uses `python:3.12-slim` with dependency layer caching. Debug mode is off by default.
+
+### Running the tests
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
+### Configuration
+Environment variables, all optional:
+
+| Variable      | Default       | Description                                        |
+|---------------|---------------|----------------------------------------------------|
+| `HOST`        | `127.0.0.1`   | Interface to bind (`0.0.0.0` in Docker)            |
+| `PORT`        | `5000`        | Port to listen on                                  |
+| `FLASK_DEBUG` | `0`           | `1` enables Flask debug mode                       |
+| `DATA_DIR`    | `./data`      | Where `products.json` / `orders.json` are stored   |
+
+To keep data between container runs: `docker run -v "$(pwd)/data:/app/data" ...`
+
+### Request rules
+- `POST` needs an integer `id` plus `name` (products) or `products` (orders), otherwise `400`.
+- Unknown IDs give `404`; duplicates give `409`.
+- Example: `curl -X POST localhost:5000/products -H 'Content-Type: application/json' -d '{"id": 4, "name": "Monitor", "price": 199}'`

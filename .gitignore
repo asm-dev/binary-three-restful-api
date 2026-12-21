@@ -8,4 +8,3 @@ migrations/
 flask_session/
 *.pytest_cache/
 docker-compose.override.yml
-.dockerignore
